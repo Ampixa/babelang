@@ -1,0 +1,29 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "babelang"
+version = "0.1.0"
+description = "Fast language detection for 1,001 ISO 639-3 languages trained on public parallel-text corpora and FLORES-200."
+readme = "README.md"
+license = { text = "MIT OR Apache-2.0" }
+requires-python = ">=3.9"
+keywords = ["language-detection", "nlp", "i18n", "iso-639-3", "rust"]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Rust",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Topic :: Text Processing :: Linguistic",
+]
+
+[project.urls]
+Homepage = "https://github.com/Ampixa/babelang"
+Repository = "https://github.com/Ampixa/babelang"
+Issues = "https://github.com/Ampixa/babelang/issues"
+
+[tool.maturin]
+features = ["pyo3/extension-module"]
+module-name = "babelang"

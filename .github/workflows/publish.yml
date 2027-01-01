@@ -1,0 +1,106 @@
+name: Publish Packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Git tag to publish (e.g. v0.1.0)"
+        required: true
+        type: string
+      publish_crates:
+        description: "Publish babelang and babelang-cli to crates.io (requires CARGO_REGISTRY_TOKEN secret)"
+        required: false
+        default: true
+        type: boolean
+      publish_pypi:
+        description: "Publish Python wheels & sdist from GitHub Release to PyPI (Trusted Publishing or PYPI_API_TOKEN)"
+        required: false
+        default: true
+        type: boolean
+      publish_npm:
+        description: "Publish babelang WASM package to npm (requires NPM_TOKEN secret)"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish-crates:
+    if: ${{ inputs.publish_crates }}
+    name: Publish to crates.io
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Publish babelang and babelang-cli
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          if [ -z "$CARGO_REGISTRY_TOKEN" ]; then
+            echo "::error::CARGO_REGISTRY_TOKEN secret is not configured."
+            exit 1
+          fi
+          cargo publish -p babelang
+          echo "Waiting for crates.io index propagation..."
+          sleep 30
+          cargo publish -p babelang-cli
+
+  publish-npm:
+    if: ${{ inputs.publish_npm }}
+    name: Publish to npm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+      - uses: jetli/wasm-pack-action@v0.4.0
+      - name: Build and publish npm package
+        working-directory: bindings/wasm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::error::NPM_TOKEN secret is not configured."
+            exit 1
+          fi
+          wasm-pack build --target nodejs --out-dir pkg --release
+          wasm-pack build --target web --out-dir pkg-web --release
+          rm -f pkg/.gitignore pkg-web/.gitignore
+          cp ../../README.md ./README.md
+          npm publish --access public
+
+  publish-pypi:
+    if: ${{ inputs.publish_pypi }}
+    name: Publish to PyPI
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download wheels and sdist from GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          gh release download "${{ inputs.tag }}" \
+            --repo "${{ github.repository }}" \
+            --pattern "*.whl" \
+            --pattern "babelang-*.tar.gz" \
+            --dir dist
+          # Remove CLI tarballs; keep only Python sdist (babelang-<ver>.tar.gz without -v prefix)
+          rm -f dist/babelang-v*.tar.gz
+          ls -lh dist/
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
+          password: ${{ secrets.PYPI_API_TOKEN }}

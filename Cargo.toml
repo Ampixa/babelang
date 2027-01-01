@@ -1,0 +1,24 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/babelang",
+    "crates/babelang-cli",
+    "crates/babelang-train",
+    "crates/babelang-bench",
+]
+exclude = [
+    "bindings/python",
+    "bindings/wasm",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Ampixa/babelang"
+homepage = "https://github.com/Ampixa/babelang"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

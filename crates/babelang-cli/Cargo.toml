@@ -1,0 +1,19 @@
+[package]
+name = "babelang-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "../../README.md"
+description = "CLI for babelang 1,001-language detection"
+keywords = ["language", "detection", "cli", "nlp", "i18n"]
+categories = ["command-line-utilities", "text-processing"]
+
+[[bin]]
+name = "babelang"
+path = "src/main.rs"
+
+[dependencies]
+babelang = { version = "0.1.0", path = "../babelang", features = ["serde"] }
+serde_json = "1"

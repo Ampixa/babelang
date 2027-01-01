@@ -1,0 +1,45 @@
+{
+  "name": "babelang",
+  "version": "0.1.0",
+  "description": "Fast, compact language detection for 1,001 ISO 639-3 languages in Node.js, Bun, Deno, and browsers (powered by Rust + WebAssembly)",
+  "type": "module",
+  "main": "./js/index.mjs",
+  "types": "./js/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./js/index.mjs",
+      "types": "./js/index.d.ts"
+    },
+    "./browser": {
+      "import": "./js/browser.mjs",
+      "types": "./js/browser.d.ts"
+    }
+  },
+  "files": [
+    "js/",
+    "pkg/",
+    "pkg-web/",
+    "model/",
+    "README.md"
+  ],
+  "keywords": [
+    "language-detection",
+    "langdetect",
+    "nlp",
+    "i18n",
+    "iso-639-3",
+    "wasm",
+    "webassembly",
+    "whatlang"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Ampixa/babelang.git",
+    "directory": "bindings/wasm"
+  },
+  "homepage": "https://github.com/Ampixa/babelang#readme",
+  "bugs": {
+    "url": "https://github.com/Ampixa/babelang/issues"
+  },
+  "license": "MIT OR Apache-2.0"
+}

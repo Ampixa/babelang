@@ -1,0 +1,10 @@
+/target/
+/data/
+/bindings/python/.venv/
+/bindings/python/target/
+/bindings/wasm/target/
+/bindings/wasm/pkg/
+/bindings/wasm/pkg-web/
+*.whl
+__pycache__/
+.DS_Store

@@ -1,0 +1,86 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-14, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Run workspace tests
+        run: cargo test --workspace
+      - name: Build CLI and smoke test
+        shell: bash
+        run: |
+          cargo build --release -p babelang-cli
+          ./target/release/babelang --version
+          ./target/release/babelang "नमस्ते, म नेपालबाट बोल्दैछु।" --top 3
+
+  wasm:
+    name: WebAssembly / Node.js
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: jetli/wasm-pack-action@v0.4.0
+      - name: Build WASM packages
+        working-directory: bindings/wasm
+        run: |
+          wasm-pack build --target nodejs --out-dir pkg --release
+          wasm-pack build --target web --out-dir pkg-web --release
+      - name: Smoke test Node.js bindings
+        working-directory: bindings/wasm
+        run: |
+          node -e '
+            import("./js/index.mjs").then(m => {
+              const r = m.detect("Hola, ¿cómo estás hoy?");
+              console.log(r);
+              if (!r || r.lang !== "spa") process.exit(1);
+              if (m.supportedLanguages().length < 1000) process.exit(1);
+            });
+          '
+
+  python:
+    name: Python (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-14]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install maturin
+        run: pip install maturin
+      - name: Build and test Python extension
+        working-directory: bindings/python
+        run: |
+          maturin develop --release
+          python -c '
+          import babelang
+          info = babelang.detect("नमस्ते, म नेपालबाट बोल्दैछु।")
+          print(info)
+          assert info is not None and info.code == "nep", info
+          assert len(babelang.supported_languages()) >= 1000
+          '

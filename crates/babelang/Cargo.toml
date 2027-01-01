@@ -1,0 +1,20 @@
+[package]
+name = "babelang"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "../../README.md"
+description = "Fast, high-accuracy language detection for 1,001 ISO 639-3 languages trained on public parallel-text corpora and FLORES-200."
+keywords = ["language", "detection", "nlp", "i18n", "whatlang"]
+categories = ["text-processing", "internationalization"]
+exclude = ["model/babelang.blm.gz"]
+
+[features]
+default = ["embedded-model"]
+embedded-model = []
+serde = ["dep:serde"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"], optional = true }

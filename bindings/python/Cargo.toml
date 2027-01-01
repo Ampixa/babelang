@@ -1,0 +1,13 @@
+[package]
+name = "babelang-py"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[lib]
+name = "babelang"
+crate-type = ["cdylib"]
+
+[dependencies]
+babelang = { path = "../../crates/babelang" }
+pyo3 = { version = "0.24", features = ["extension-module", "abi3-py39"] }

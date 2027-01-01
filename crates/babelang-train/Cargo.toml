@@ -1,0 +1,12 @@
+[package]
+name = "babelang-train"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Fast multi-threaded Rust trainer and evaluator for babelang BLM1 models"
+
+[dependencies]
+babelang = { path = "../babelang", default-features = false, features = ["serde"] }
+rayon = "1.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

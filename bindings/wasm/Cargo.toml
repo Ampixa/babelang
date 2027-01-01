@@ -1,0 +1,19 @@
+[package]
+name = "babelang-wasm"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "WebAssembly bindings for babelang (1,000+ language detection for JS/TS/Node/Browser)"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = []
+embedded-model = ["babelang/embedded-model"]
+
+[dependencies]
+babelang = { path = "../../crates/babelang", default-features = false, features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde-wasm-bindgen = "0.6"
+wasm-bindgen = "0.2"
