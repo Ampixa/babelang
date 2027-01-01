@@ -76,7 +76,8 @@ jobs:
       - name: Build and test Python extension
         working-directory: bindings/python
         run: |
-          maturin develop --release
+          maturin build --release --out dist
+          pip install dist/*.whl
           python -c '
           import babelang
           info = babelang.detect("नमस्ते, म नेपालबाट बोल्दैछु।")
