@@ -1,4 +1,4 @@
-//! Compact binary model (`BLM1`) reader, writer, and ultra-fast quantized
+//! Compact binary model (`BLM2`) reader, writer, and ultra-fast quantized
 //! inverted-index linear scorer.
 
 use std::fmt;
@@ -6,8 +6,8 @@ use std::fmt;
 use crate::features::extract_weighted_features;
 use crate::script::{NUM_SCRIPTS, Script, ScriptProfile};
 
-pub const MAGIC: &[u8; 4] = b"BLM1";
-pub const FORMAT_VERSION: u16 = 1;
+pub const MAGIC: &[u8; 4] = b"BLM2";
+pub const FORMAT_VERSION: u16 = 2;
 
 /// Metadata for a single supported ISO 639-3 language.
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -238,7 +238,7 @@ impl ScriptModel {
     }
 }
 
-/// Errors encountered when loading a binary `BLM1` model.
+/// Errors encountered when loading a binary `BLM2` model.
 #[derive(Debug, Clone)]
 pub enum ModelError {
     Truncated,
@@ -246,16 +246,20 @@ pub enum ModelError {
     UnsupportedVersion(u16),
     InvalidScript(u8),
     InvalidUtf8,
+    /// Structurally invalid data: bad varint, non-ascending hashes, posting counts that
+    /// don't add up, or a class / profile index out of range.
+    Corrupt,
 }
 
 impl fmt::Display for ModelError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ModelError::Truncated => write!(f, "model buffer truncated"),
-            ModelError::InvalidMagic => write!(f, "invalid model magic (expected BLM1)"),
+            ModelError::InvalidMagic => write!(f, "invalid model magic (expected BLM2)"),
             ModelError::UnsupportedVersion(v) => write!(f, "unsupported model version {}", v),
             ModelError::InvalidScript(s) => write!(f, "invalid script id {}", s),
             ModelError::InvalidUtf8 => write!(f, "invalid UTF-8 in language table"),
+            ModelError::Corrupt => write!(f, "model data is corrupt"),
         }
     }
 }
@@ -272,6 +276,15 @@ pub struct Model {
     pub profiles: Vec<ProfileMeta>,
     /// Indexed directly by `Script as usize`.
     pub script_models: Vec<Option<ScriptModel>>,
+}
+
+/// LEB128: 7 bits per byte, low bits first, high bit set on every byte but the last.
+fn write_varint(out: &mut Vec<u8>, mut v: u32) {
+    while v >= 0x80 {
+        out.push((v as u8 & 0x7f) | 0x80);
+        v >>= 7;
+    }
+    out.push(v as u8);
 }
 
 struct Cursor<'a> {
@@ -307,6 +320,32 @@ impl<'a> Cursor<'a> {
         Ok(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
     }
 
+    #[inline]
+    fn read_varint(&mut self) -> Result<u32, ModelError> {
+        let mut v = 0u32;
+        let mut shift = 0;
+        loop {
+            let &b = self.buf.get(self.pos).ok_or(ModelError::Truncated)?;
+            self.pos += 1;
+            if b < 0x80 {
+                // The fifth byte may only carry the top 4 bits of a u32.
+                if shift == 28 && b > 0x0f {
+                    return Err(ModelError::Corrupt);
+                }
+                return Ok(v | u32::from(b) << shift);
+            }
+            if shift == 28 {
+                return Err(ModelError::Corrupt);
+            }
+            v |= u32::from(b & 0x7f) << shift;
+            shift += 7;
+        }
+    }
+
+    fn remaining(&self) -> usize {
+        self.buf.len() - self.pos
+    }
+
     fn read_f32(&mut self) -> Result<f32, ModelError> {
         let b = self.read_bytes(4)?;
         Ok(f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
@@ -314,7 +353,7 @@ impl<'a> Cursor<'a> {
 }
 
 impl Model {
-    /// Load a model from raw `BLM1` binary bytes.
+    /// Load a model from raw `BLM2` binary bytes.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, ModelError> {
         let mut c = Cursor::new(bytes);
         let magic = c.read_bytes(4)?;
@@ -397,7 +436,7 @@ impl Model {
             for _ in 0..num_cls {
                 let pidx = c.read_u16()?;
                 profile_indices.push(pidx);
-                let p = &profiles[pidx as usize];
+                let p = profiles.get(pidx as usize).ok_or(ModelError::Corrupt)?;
                 local_scales.push(p.scale);
                 local_biases.push(p.bias);
             }
@@ -405,21 +444,49 @@ impl Model {
             let num_features = c.read_u32()? as usize;
             let total_postings = c.read_u32()? as usize;
 
-            let mut feature_hashes = Vec::with_capacity(num_features);
-            for _ in 0..num_features {
-                feature_hashes.push(c.read_u32()?);
+            // Every feature and posting takes at least one byte, so larger counts are
+            // truncated input; checking first keeps a bad header from allocating gigabytes.
+            if num_features > c.remaining() || total_postings > c.remaining() {
+                return Err(ModelError::Truncated);
             }
 
+            // Feature hashes: varint deltas (first one absolute), strictly ascending.
+            let mut feature_hashes = Vec::with_capacity(num_features);
+            let mut prev = 0u32;
+            for i in 0..num_features {
+                let delta = c.read_varint()?;
+                if i > 0 && delta == 0 {
+                    return Err(ModelError::Corrupt);
+                }
+                prev = prev.checked_add(delta).ok_or(ModelError::Corrupt)?;
+                feature_hashes.push(prev);
+            }
+
+            // Posting-list lengths -> CSR offsets.
             let mut posting_offsets = Vec::with_capacity(if num_features > 0 { num_features + 1 } else { 0 });
+            let mut end = 0u32;
             if num_features > 0 {
-                for _ in 0..=num_features {
-                    posting_offsets.push(c.read_u32()?);
+                posting_offsets.push(end);
+                for _ in 0..num_features {
+                    end = end.checked_add(c.read_varint()?).ok_or(ModelError::Corrupt)?;
+                    posting_offsets.push(end);
                 }
             }
+            if end as usize != total_postings {
+                return Err(ModelError::Corrupt);
+            }
 
+            // Class ids: varint deltas within each list (first one absolute).
             let mut posting_classes = Vec::with_capacity(total_postings);
-            for _ in 0..total_postings {
-                posting_classes.push(c.read_u16()?);
+            for w in posting_offsets.windows(2) {
+                let mut cls = 0u32;
+                for _ in w[0]..w[1] {
+                    cls = cls.checked_add(c.read_varint()?).ok_or(ModelError::Corrupt)?;
+                    if cls as usize >= num_cls {
+                        return Err(ModelError::Corrupt);
+                    }
+                    posting_classes.push(cls as u16);
+                }
             }
 
             let w_bytes = c.read_bytes(total_postings)?;
@@ -462,7 +529,7 @@ impl Model {
         })
     }
 
-    /// Serialize this model to `BLM1` binary bytes.
+    /// Serialize this model to `BLM2` binary bytes.
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut out = Vec::with_capacity(1024 * 1024);
         out.extend_from_slice(MAGIC);
@@ -520,20 +587,34 @@ impl Model {
             }
             out.extend_from_slice(&(sm.feature_hashes.len() as u32).to_le_bytes());
             out.extend_from_slice(&(sm.posting_classes.len() as u32).to_le_bytes());
-            for &h in &sm.feature_hashes {
-                out.extend_from_slice(&h.to_le_bytes());
+            // Feature hashes: varint deltas (first one absolute).
+            let mut prev = 0u32;
+            for (i, &h) in sm.feature_hashes.iter().enumerate() {
+                assert!(i == 0 || h > prev, "feature_hashes must be strictly ascending");
+                write_varint(&mut out, h - prev);
+                prev = h;
             }
-            if !sm.feature_hashes.is_empty() {
-                for &off in &sm.posting_offsets {
-                    out.extend_from_slice(&off.to_le_bytes());
+            // Posting-list lengths: one varint per feature.
+            for w in sm.posting_offsets.windows(2) {
+                write_varint(&mut out, w[1] - w[0]);
+            }
+            // Class ids: varint deltas within each list, sorted by class. Weights follow in
+            // the same order, one byte each.
+            let mut weights = Vec::with_capacity(sm.posting_weights.len());
+            let mut list: Vec<(u16, i8)> = Vec::new();
+            for w in sm.posting_offsets.windows(2) {
+                let (a, e) = (w[0] as usize, w[1] as usize);
+                list.clear();
+                list.extend(sm.posting_classes[a..e].iter().copied().zip(sm.posting_weights[a..e].iter().copied()));
+                list.sort_by_key(|&(cls, _)| cls);
+                let mut prev = 0u16;
+                for &(cls, weight) in &list {
+                    write_varint(&mut out, u32::from(cls - prev));
+                    prev = cls;
+                    weights.push(weight as u8);
                 }
             }
-            for &cls in &sm.posting_classes {
-                out.extend_from_slice(&cls.to_le_bytes());
-            }
-            for &w in &sm.posting_weights {
-                out.push(w as u8);
-            }
+            out.extend_from_slice(&weights);
         }
 
         out

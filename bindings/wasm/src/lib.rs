@@ -8,11 +8,11 @@ pub struct WasmDetector {
 
 #[wasm_bindgen]
 impl WasmDetector {
-    /// Load a detector from raw BLM1 binary bytes (ideal for fetch/fs loading in JS/TS).
+    /// Load a detector from raw BLM2 binary bytes (ideal for fetch/fs loading in JS/TS).
     #[wasm_bindgen(js_name = fromBytes)]
     pub fn from_bytes(bytes: &[u8]) -> Result<WasmDetector, JsValue> {
         let inner = Detector::from_bytes(bytes)
-            .map_err(|e| JsValue::from_str(&format!("invalid BLM1 model: {}", e)))?;
+            .map_err(|e| JsValue::from_str(&format!("invalid BLM2 model: {}", e)))?;
         Ok(WasmDetector { inner })
     }
 

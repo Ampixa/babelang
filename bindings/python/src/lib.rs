@@ -119,7 +119,7 @@ impl PyDetector {
         denylist: Option<Vec<String>>,
     ) -> PyResult<Self> {
         let mut det = core::Detector::from_bytes(data)
-            .map_err(|e| PyValueError::new_err(format!("invalid BLM1 model: {}", e)))?;
+            .map_err(|e| PyValueError::new_err(format!("invalid BLM2 model: {}", e)))?;
         if let Some(a) = allowlist {
             det = det.allowlist(a.iter().map(|s| s.as_str()));
         } else if let Some(d) = denylist {

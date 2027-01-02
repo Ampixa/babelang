@@ -38,7 +38,7 @@ static DEFAULT_MODEL: OnceLock<Model> = OnceLock::new();
 pub fn default_model() -> &'static Model {
     DEFAULT_MODEL.get_or_init(|| {
         Model::from_bytes(EMBEDDED_MODEL_BYTES)
-            .expect("embedded babelang.blm model must be valid BLM1")
+            .expect("embedded babelang.blm model must be valid BLM2")
     })
 }
 
@@ -113,7 +113,7 @@ impl Detector {
         }
     }
 
-    /// Load a detector from raw `BLM1` model bytes (works even without `embedded-model`,
+    /// Load a detector from raw `BLM2` model bytes (works even without `embedded-model`,
     /// ideal for WASM / browser fetch / custom models).
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, ModelError> {
         let m = Model::from_bytes(bytes)?;

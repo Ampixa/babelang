@@ -1,4 +1,4 @@
-use babelang::{Detector, Script, detect, detect_lang, detect_script, detect_top_k, supported_languages};
+use babelang::{Detector, Model, ModelError, Script, detect, detect_lang, detect_script, detect_top_k, supported_languages};
 
 #[test]
 fn test_language_coverage() {
@@ -78,4 +78,26 @@ fn test_top_k_and_edge_cases() {
     for w in top5.windows(2) {
         assert!(w[0].confidence() >= w[1].confidence());
     }
+}
+
+#[test]
+fn test_model_format_round_trip_and_bad_input() {
+    let bytes: &[u8] = include_bytes!("../model/babelang.blm");
+    let model = Model::from_bytes(bytes).expect("shipped model must load");
+    assert!(model.to_bytes() == bytes, "re-serialized model differs from the shipped file");
+
+    // Damaged input must return an error, never panic or load.
+    for cut in [0, 3, 17, 40_000, bytes.len() / 2, bytes.len() - 1] {
+        assert!(Model::from_bytes(&bytes[..cut]).is_err(), "truncation at {} loaded", cut);
+    }
+    let mut old = bytes.to_vec();
+    old[3] = b'1';
+    assert!(matches!(Model::from_bytes(&old), Err(ModelError::InvalidMagic)));
+    // A varint run with every continuation bit set is not a valid u32.
+    // ponytail: len/3 sits in the varint streams of the shipped model; if a retrained
+    // model moves it into the weight bytes this assert fails and the offset needs moving.
+    let mut bad = bytes.to_vec();
+    let mid = bad.len() / 3;
+    bad[mid..mid + 8].fill(0xff);
+    assert!(matches!(Model::from_bytes(&bad), Err(ModelError::Corrupt)));
 }

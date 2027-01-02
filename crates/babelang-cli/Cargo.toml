@@ -15,5 +15,5 @@ name = "babelang"
 path = "src/main.rs"
 
 [dependencies]
-babelang = { version = "0.1.0", path = "../babelang", features = ["serde"] }
+babelang = { version = "0.2.0", path = "../babelang", features = ["serde"] }
 serde_json = "1"

@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "babelang"
-version = "0.1.0"
+version = "0.2.0"
 description = "Fast language detection for 1,001 ISO 639-3 languages trained on public parallel-text corpora and FLORES-200."
 readme = "README.md"
 license = { text = "MIT OR Apache-2.0" }
