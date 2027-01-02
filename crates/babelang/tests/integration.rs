@@ -94,6 +94,8 @@ fn test_model_format_round_trip_and_bad_input() {
     old[3] = b'1';
     assert!(matches!(Model::from_bytes(&old), Err(ModelError::InvalidMagic)));
     // A varint run with every continuation bit set is not a valid u32.
+    // ponytail: len/3 sits in the varint streams of the shipped model; if a retrained
+    // model moves it into the weight bytes this assert fails and the offset needs moving.
     let mut bad = bytes.to_vec();
     let mid = bad.len() / 3;
     bad[mid..mid + 8].fill(0xff);
