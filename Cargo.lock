@@ -10,14 +10,14 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 
 [[package]]
 name = "babelang"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "babelang-bench"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "babelang",
  "serde_json",
@@ -26,7 +26,7 @@ dependencies = [
 
 [[package]]
 name = "babelang-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "babelang",
  "serde_json",
@@ -34,7 +34,7 @@ dependencies = [
 
 [[package]]
 name = "babelang-train"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "babelang",
  "rayon",

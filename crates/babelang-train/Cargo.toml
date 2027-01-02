@@ -3,7 +3,7 @@ name = "babelang-train"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Fast multi-threaded Rust trainer and evaluator for babelang BLM1 models"
+description = "Fast multi-threaded Rust trainer and evaluator for babelang BLM2 models"
 
 [dependencies]
 babelang = { path = "../babelang", default-features = false, features = ["serde"] }

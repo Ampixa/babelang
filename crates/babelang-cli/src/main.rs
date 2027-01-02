@@ -74,7 +74,7 @@ fn main() {
 
     let mut det = if let Some(ref p) = model_path {
         let bytes = std::fs::read(p).expect("failed to read model file");
-        Detector::from_bytes(&bytes).expect("invalid BLM1 model")
+        Detector::from_bytes(&bytes).expect("invalid BLM2 model")
     } else {
         Detector::new()
     };

@@ -9,7 +9,7 @@ export { WasmDetector, detectScript };
 let _defaultDetector = null;
 
 /**
- * Load a detector from raw BLM1 bytes (or gzipped .blm.gz bytes).
+ * Load a detector from raw BLM2 bytes (or gzipped .blm.gz bytes).
  * Works in Node.js, Bun, Deno, and Browsers.
  */
 export function createDetectorFromBytes(bytes) {

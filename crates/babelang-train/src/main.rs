@@ -1,4 +1,4 @@
-//! Fast multi-threaded Rust trainer & evaluator for `babelang` BLM1 models.
+//! Fast multi-threaded Rust trainer & evaluator for `babelang` BLM2 models.
 //!
 //! Supports two modes:
 //!   - `tfidf` : Fast L2-normalized sublinear TF-IDF cosine centroid baseline
@@ -933,7 +933,7 @@ fn main() {
     }
     std::fs::write(&cfg.out_path, &bytes).unwrap();
     println!(
-        "\nSaved BLM1 model to {} ({:.2} MB, {} langs, {} profiles) in {:.1}s",
+        "\nSaved BLM2 model to {} ({:.2} MB, {} langs, {} profiles) in {:.1}s",
         cfg.out_path.display(),
         bytes.len() as f64 / (1024.0 * 1024.0),
         model.langs.len(),
